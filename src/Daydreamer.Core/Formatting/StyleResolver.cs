@@ -143,6 +143,7 @@ public static class StyleResolver
             {
                 InlineKind.Bold => words with { Bold = true },
                 InlineKind.Italic => words with { Italic = true },
+                InlineKind.BoldItalic => words with { Bold = true, Italic = true },
                 InlineKind.Effect or InlineKind.Token => words with { Color = palette.Effect },
                 InlineKind.Flow => words with { Bold = false, Italic = false, Color = palette.Faint },
                 _ => words,

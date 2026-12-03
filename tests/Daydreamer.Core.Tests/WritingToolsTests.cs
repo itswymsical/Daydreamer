@@ -211,5 +211,57 @@ public class LineEditingTests
     {
         Assert.Equal("Are you getting on or what?", LineEditing.ClearEmphasis("Are you **getting on** or *what*?"));
         Assert.Equal("5 * 3 * 2", LineEditing.ClearEmphasis("5 * 3 * 2"));
+        Assert.Equal("absolutely not", LineEditing.ClearEmphasis("***absolutely not***"));
+        Assert.Equal("never ever again", LineEditing.ClearEmphasis("**never *ever* again**"));
+        Assert.Equal("never ever again", LineEditing.ClearEmphasis("*never **ever** again*"));
+    }
+
+    [Fact]
+    public void Bold_and_italic_toggle_independently()
+    {
+        const string word = "word";
+        Assert.Equal("**word**", LineEditing.ToggleEmphasis(word, "**"));           // bold on
+        Assert.Equal("***word***", LineEditing.ToggleEmphasis("**word**", "*"));    // …then italic on
+        Assert.Equal("*word*", LineEditing.ToggleEmphasis("***word***", "**"));     // …then bold off
+        Assert.Equal(word, LineEditing.ToggleEmphasis("*word*", "*"));              // …then italic off
+
+        Assert.Equal("***word***", LineEditing.ToggleEmphasis("*word*", "**"));     // italic → both
+        Assert.Equal("**word**", LineEditing.ToggleEmphasis("***word***", "*"));    // both → bold
+    }
+
+    [Fact]
+    public void Toggling_uneven_stars_evens_them_out()
+    {
+        Assert.Equal("**word**", LineEditing.ToggleEmphasis("**word", "**"));       // a lost closer is rebuilt
+        Assert.Equal("word", LineEditing.ToggleEmphasis("**word*", "*"));           // one stray star each side: italic comes off
+        Assert.Equal("***word***", LineEditing.ToggleEmphasis("**word*", "**"));    // …or bold goes on properly
+        Assert.Null(LineEditing.ToggleEmphasis("****", "**"));                      // nothing to format
+    }
+
+    [Fact]
+    public void Emphasis_around_a_selection_is_reached_through_its_hidden_markers()
+    {
+        const string text = "A **quiet *sudden* hush**.";
+        var line = _parser.ParseLine(text);
+
+        // Any part of the words selects the whole marked-up span…
+        Assert.Equal("**quiet *sudden* hush**", LineEditing.SpanAround(line, 4, 9)!.Value.Of(text));
+        Assert.Equal("**quiet *sudden* hush**", LineEditing.SpanAround(line, 19, 23)!.Value.Of(text));
+        // …and inside nested emphasis, the innermost span wins.
+        Assert.Equal("*sudden*", LineEditing.SpanAround(line, 11, 17)!.Value.Of(text));
+
+        // The caret at a span's edge counts too; plain text between spans doesn't.
+        Assert.Equal("**quiet *sudden* hush**", LineEditing.SpanAround(line, 4, 4)!.Value.Of(text));
+        Assert.Null(LineEditing.SpanAround(line, 0, 1));
+    }
+
+    [Fact]
+    public void Game_marks_are_not_emphasis_spans()
+    {
+        var parser = new ScriptParser { DialogueMarkup = true };
+        const string text = "AKIRA: [player] waves";
+        var line = parser.ParseLine(text);
+
+        Assert.Null(LineEditing.SpanAround(line, 7, 13)); // inside [player], but not ** or * emphasis
     }
 }

@@ -160,6 +160,7 @@ public class SpeakerTests
     [InlineData("KAITO (whisper) Run.", "KAITO", "whisper", "Run.")]
     [InlineData("EMA Come on.", "EMA", null, "Come on.")]          // defined as "Ema", written in capitals
     [InlineData("**EMA** Come on.", "EMA", null, "Come on.")]
+    [InlineData("***EMA*** Come on.", "EMA", null, "Come on.")]   // bold and italic together
     [InlineData("**EMA (low)** Not now.", "EMA", "low", "Not now.")]
     [InlineData("**EMA**: With a colon.", "EMA", null, "With a colon.")]
     public void Known_names_in_capitals_start_dialogue_without_a_colon(string text, string speaker, string? modifier, string body)

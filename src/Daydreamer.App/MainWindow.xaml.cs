@@ -12,6 +12,7 @@ using Daydreamer.App.Dialogs;
 using Daydreamer.App.Editor;
 using Daydreamer.App.Theming;
 using Daydreamer.Core.Analysis;
+using Daydreamer.Core.Editing;
 using Daydreamer.Core.Formatting;
 using Daydreamer.Core.Models;
 using Daydreamer.Core.Parsing;
@@ -601,8 +602,16 @@ public partial class MainWindow : Window
         }
 
         // Ctrl+Shift+L / E / R / J align the line (or the selected lines), as in Google Docs.
+        // Ctrl+Shift+U makes the selection (or the word under the caret) UPPERCASE.
         if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && inEditor)
         {
+            if (e.Key == Key.U)
+            {
+                ConvertCase(TextCase.Upper);
+                e.Handled = true;
+                return;
+            }
+
             TextAlign? alignment = e.Key switch
             {
                 Key.L => TextAlign.Left,
@@ -616,6 +625,14 @@ public partial class MainWindow : Window
                 AlignSelection(chosen);
                 e.Handled = true;
             }
+            return;
+        }
+
+        // Ctrl+Alt+U lowercases the selection (or the word under the caret).
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Alt) && inEditor && e.Key == Key.U)
+        {
+            ConvertCase(TextCase.Lower);
+            e.Handled = true;
             return;
         }
 
@@ -659,13 +676,27 @@ public partial class MainWindow : Window
         ApplicationCommands.Find.Execute(null, Editor.TextArea);
     }
 
-    /// <summary>Wraps the selection in ** or * (or removes them if they're already there).</summary>
+    /// <summary>
+    /// Wraps the selection in ** or * — or takes those stars off again (see LineEditing.ToggleEmphasis,
+    /// which works out the new stars). A selection — or just the caret — inside existing emphasis counts
+    /// as the whole marked-up span, because the markers themselves are never shown or selectable. With
+    /// nothing selected outside emphasis, opens an empty pair to type into.
+    /// </summary>
     private void ToggleEmphasis(string marker)
     {
         if (_document == null) return;
         var document = Editor.Document;
         int start = Editor.SelectionStart, length = Editor.SelectionLength;
         Editor.Focus();
+
+        // Reach past the hidden markers: emphasis around the selection (or under the caret) is toggled whole.
+        var line = document.GetLineByOffset(start);
+        int relStart = start - line.Offset;
+        if (LineEditing.SpanAround(_parser.ParseLine(document.GetText(line)), relStart, relStart + length) is { } marked)
+        {
+            start = line.Offset + marked.Start;
+            length = marked.Length;
+        }
 
         if (length == 0)
         {
@@ -674,11 +705,38 @@ public partial class MainWindow : Window
             return;
         }
 
-        string selected = Editor.SelectedText;
-        bool alreadyWrapped = selected.Length >= marker.Length * 2 && selected.StartsWith(marker) && selected.EndsWith(marker);
-        string replacement = alreadyWrapped ? selected[marker.Length..^marker.Length] : marker + selected + marker;
+        if (LineEditing.ToggleEmphasis(document.GetText(start, length), marker) is not { } replacement) return;
         document.Replace(start, length, replacement);
         Editor.Select(start, replacement.Length);
+    }
+
+    /// <summary>UPPERCASES or lowercases the selected text (or the word under the caret), keeping it selected.</summary>
+    private void ConvertCase(TextCase to)
+    {
+        if (_document == null) return;
+        var document = Editor.Document;
+        Editor.Focus();
+
+        int start, length;
+        if (Editor.SelectionLength > 0)
+        {
+            start = Editor.SelectionStart;
+            length = Editor.SelectionLength;
+        }
+        else
+        {
+            var line = document.GetLineByOffset(Editor.CaretOffset);
+            var (wordStart, wordLength) = TextCasing.WordAt(document.GetText(line), Editor.CaretOffset - line.Offset);
+            if (wordLength == 0) return;
+            start = line.Offset + wordStart;
+            length = wordLength;
+        }
+
+        string original = document.GetText(start, length);
+        string converted = TextCasing.Convert(original, to);
+        if (converted == original) return;
+        document.Replace(start, length, converted);
+        Editor.Select(start, converted.Length);
     }
 
     private void InsertPage_Click(object sender, RoutedEventArgs e) =>

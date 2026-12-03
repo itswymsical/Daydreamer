@@ -10,6 +10,11 @@ Daydreamer's way of working: plain text underneath, with formatting applied by r
 - [x] **Alignment: left, center, right, justify.** Per line from the toolbar (Ctrl+Shift+L/E/R/J), or
       for a whole kind of line in the side panel.
 - [x] **Clear formatting button.** Strips `**` / `*` from the selected lines.
+- [x] **Bold, italic and both at once.** `***both***` reads as bold + italic, either kind can nest
+      inside the other, and Ctrl+B / Ctrl+I add and take off their own stars independently — the
+      markers themselves are never shown, like Word or Google Docs.
+- [x] **UPPERCASE / lowercase hotkeys.** Ctrl+Shift+U and Ctrl+Alt+U rewrite the selection, or the
+      word under the caret.
 - [x] **Increase / decrease indent.** Toolbar buttons, and Tab / Shift+Tab on list items.
 
 ## Lists

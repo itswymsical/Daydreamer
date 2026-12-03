@@ -159,4 +159,31 @@ public class StyleResolverTests
         Assert.True(emphasis.Style.Bold);
         Assert.True(emphasis.Style.Italic);
     }
+
+    [Fact]
+    public void Triple_star_emphasis_is_bold_and_italic()
+    {
+        const string text = "A ***strange*** glow.";
+        var emphasis = Segments(text).Where(s => s.Role == SegmentRole.Body && s.Range.Of(text) == "strange").ToList();
+
+        Assert.NotEmpty(emphasis);
+        Assert.All(emphasis, s => { Assert.True(s.Style.Bold); Assert.True(s.Style.Italic); });
+    }
+
+    [Fact]
+    public void Emphasis_inside_emphasis_stacks_up()
+    {
+        const string text = "A **quiet *sudden* hush**.";
+        var segments = Segments(text);
+
+        // The inner span draws on top of the outer one: bold + italic.
+        var inner = segments.Where(s => s.Role == SegmentRole.Body && s.Range.Of(text) == "sudden").ToList();
+        Assert.NotEmpty(inner);
+        Assert.All(inner, s => { Assert.True(s.Style.Bold); Assert.True(s.Style.Italic); });
+
+        // The rest of the outer span is bold only.
+        var outer = segments.Where(s => s.Role == SegmentRole.Body && s.Range.Of(text) == "quiet *sudden* hush").ToList();
+        Assert.NotEmpty(outer);
+        Assert.All(outer, s => { Assert.True(s.Style.Bold); Assert.False(s.Style.Italic); });
+    }
 }

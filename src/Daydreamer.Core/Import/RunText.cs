@@ -6,7 +6,7 @@ namespace Daydreamer.Core.Import;
 /// <summary>A stretch of text with one look, as Word and HTML store it (font and size in points, if known).</summary>
 public readonly record struct TextRun(string Text, bool Bold, bool Italic, string? Font = null, double? Size = null);
 
-/// <summary>Joins formatted runs into one line, writing bold as **bold** and italic as *italic*.</summary>
+/// <summary>Joins formatted runs into one line, writing bold as **bold**, italic as *italic* and both as ***both***.</summary>
 public static partial class RunText
 {
     [GeneratedRegex(@"[ \t\r\n\f]+")]
@@ -24,7 +24,7 @@ public static partial class RunText
         {
             string text = collapseWhitespace ? WhitespaceRegex().Replace(run.Text, " ") : run.Text;
             if (text.Length == 0) continue;
-            bool bold = run.Bold && !plain, italic = run.Italic && !plain && !bold; // bold wins over bold+italic
+            bool bold = run.Bold && !plain, italic = run.Italic && !plain; // both kept: ***bold italic***
             if (merged.Count > 0 && merged[^1].Bold == bold && merged[^1].Italic == italic)
                 merged[^1] = merged[^1] with { Text = merged[^1].Text + text };
             else
@@ -47,7 +47,7 @@ public static partial class RunText
                 line.Append(run.Text);
                 continue;
             }
-            string marker = run.Bold ? "**" : "*";
+            string marker = run.Bold && run.Italic ? "***" : run.Bold ? "**" : "*";
             int lead = run.Text.Length - run.Text.TrimStart().Length;
             int trail = run.Text.Length - run.Text.TrimEnd().Length;
             line.Append(run.Text, 0, lead).Append(marker).Append(core).Append(marker).Append(run.Text, run.Text.Length - trail, trail);

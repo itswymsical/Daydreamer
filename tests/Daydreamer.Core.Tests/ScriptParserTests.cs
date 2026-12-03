@@ -139,6 +139,59 @@ public class ScriptParserTests
     }
 
     [Fact]
+    public void Triple_stars_are_bold_and_italic()
+    {
+        const string text = "MIKA: ***absolutely not***";
+        var line = _parser.ParseLine(text);
+
+        var span = Assert.Single(line.Inlines);
+        Assert.Equal(InlineKind.BoldItalic, span.Kind);
+        Assert.Equal("absolutely not", span.Content.Of(text));
+        Assert.Equal("***", span.OpenMarker.Of(text));
+        Assert.Equal("***", span.CloseMarker.Of(text));
+    }
+
+    [Fact]
+    public void Emphasis_can_nest_inside_emphasis()
+    {
+        const string bold = "**never *ever* again**";
+        var outer = _parser.ParseLine(bold).Inlines;
+        Assert.Equal(2, outer.Count);
+        Assert.Equal(InlineKind.Bold, outer[0].Kind);
+        Assert.Equal("never *ever* again", outer[0].Content.Of(bold));
+        Assert.Equal(InlineKind.BoldItalic, outer[1].Kind);
+        Assert.Equal("ever", outer[1].Content.Of(bold));
+
+        const string italic = "*never **ever** again*";
+        outer = _parser.ParseLine(italic).Inlines;
+        Assert.Equal(2, outer.Count);
+        Assert.Equal(InlineKind.Italic, outer[0].Kind);
+        Assert.Equal("never **ever** again", outer[0].Content.Of(italic));
+        Assert.Equal(InlineKind.BoldItalic, outer[1].Kind);
+        Assert.Equal("ever", outer[1].Content.Of(italic));
+    }
+
+    [Fact]
+    public void Nested_markers_are_hidden_with_their_outer_span()
+    {
+        const string text = "**never *ever* again**";
+        var markup = _parser.ParseLine(text).Markup();
+
+        Assert.Equal(["**", "*", "*", "**"], markup.Select(r => r.Of(text)));
+    }
+
+    [Fact]
+    public void Triple_star_label_still_counts_as_a_speaker()
+    {
+        const string text = "***MIKA*** Hello.";
+        var line = _parser.ParseLine(text);
+
+        Assert.Equal(ElementType.Dialogue, line.Type);
+        Assert.Equal("***MIKA***", line.Label.Of(text));
+        Assert.Equal("Hello.", line.Body.Of(text));
+    }
+
+    [Fact]
     public void Loose_asterisks_are_not_emphasis()
     {
         Assert.Empty(_parser.ParseLine("5 * 3 * 2 = 30").Inlines);

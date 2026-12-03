@@ -18,6 +18,9 @@ public enum InlineKind
     Bold,
     Italic,
 
+    /// <summary>Both at once: <c>***words***</c>, or emphasis inside emphasis (<c>**bold *ital* more**</c>).</summary>
+    BoldItalic,
+
     /// <summary>Game dialogue: words with an effect on them, <c>[shake: words]</c>, or a pause, <c>[]</c> (just a marker, no words).</summary>
     Effect,
 
@@ -32,8 +35,9 @@ public enum InlineKind
 }
 
 /// <summary>
-/// A piece of markup inside a line, such as <c>**bold**</c> or <c>*italic*</c>.
-/// <see cref="Content"/> is the text between the markers.
+/// A piece of markup inside a line, such as <c>**bold**</c>, <c>*italic*</c> or <c>***both***</c>.
+/// <see cref="Content"/> is the text between the markers. A span found inside another one (the
+/// <c>*ital*</c> in <c>**bold *ital* more**</c>) comes after its parent, so it draws on top of it.
 /// </summary>
 public sealed record InlineSpan(InlineKind Kind, TextRange OpenMarker, TextRange Content, TextRange CloseMarker);
 

@@ -18,8 +18,8 @@ public static partial class SpeakerFinder
     [GeneratedRegex(@"^(?<name>\p{Lu}[\p{Lu}'’.\-]+(?: \d{1,3})?(?: (?![IA]\s)\p{Lu}[\p{Lu}'’.\-]*(?: \d{1,3})?){0,2})(?:\s*\([^)]*\))?\s*:?\s+(?<said>\S.*)$")]
     private static partial Regex CapsStartRegex();
 
-    // A bold or italic label at the start of a line: "**EMA (low)** …" → EMA.
-    [GeneratedRegex(@"^(?<open>\*\*|\*)(?<name>\p{Lu}[\p{Lu}\d'’.\- ]*?)\s*(?:\([^)]*\))?\k<open>\s*:?\s*\S")]
+    // A bold, italic or both-at-once label at the start of a line: "**EMA (low)** …" → EMA.
+    [GeneratedRegex(@"^(?<open>\*{1,3})(?<name>\p{Lu}[\p{Lu}\d'’.\- ]*?)\s*(?:\([^)]*\))?\k<open>\s*:?\s*\S")]
     private static partial Regex EmphasizedNameRegex();
 
     /// <summary>Likely speakers, most lines first. Names of defined characters and keywords are left out.</summary>

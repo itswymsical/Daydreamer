@@ -31,14 +31,17 @@ On first launch it creates a sample project, **My First Manga**, in
 | `// note`                         | Note to yourself (faded, not counted)                        |
 | `# Chapter 1`                     | Heading                                                      |
 | `**bold**` / `*italic*`           | Inline emphasis                                              |
+| `***both***`                      | Bold and italic together; the other kind can nest inside either |\r
 | `- item`, `1. item`, `[ ] task`   | Bulleted, numbered and checklist lines                       |
 | anything else                     | Description / prose                                          |
 
 You don't have to type any of that, though: the **line menu** at the left of the toolbar
 ("Description ▾", like Google Docs' "Normal text ▾") sets a line's kind directly. It stores the
 choice in a small tag at the start of the line, like `{caption}`, that the editor never shows.
-Alignment is stored the same way (`{center}`). The `#`, `!` and `**` you type yourself show
-faintly only on the line you're editing, so the page reads like a finished script.
+Alignment is stored the same way (`{center}`). The `#`, `!` and `**` you type yourself are never
+shown either — like Word or Google Docs, the page always reads like the finished script, the line
+you're editing included. Emphasis is switched with Ctrl+B / Ctrl+I, which reach the hidden markers
+even though they never show.
 
 **Keywords** can be renamed per project in Styles → Keywords. A script that says `SCENE 3`
 instead of `PANEL 3` just renames the panel keyword, and the whole app follows. Toolbar buttons,
@@ -82,7 +85,8 @@ the line menu. It goes on top of whatever the line already is, so a character's 
 theirs. It's kept in the line's hidden tag (`{style:Letter}`), and a Word export gets a Word style of that name.
 
 **Shortcuts:** type a name in CAPS to get a character pop-up · Ctrl+Space · Ctrl+B / Ctrl+I ·
-Ctrl+Shift+L / E / R / J align · Ctrl+N new document · Ctrl+F find · Ctrl+S save (it also
+Ctrl+Shift+L / E / R / J align · Ctrl+Shift+U UPPERCASE and Ctrl+Alt+U lowercase (the selection,
+or the word under the caret) · Ctrl+N new document · Ctrl+F find · Ctrl+S save (it also
 autosaves) · Ctrl+\ hide the side panel · F11 focus mode. Other programs sometimes claim Ctrl+Shift shortcuts for the whole computer (AMD's
 Radeon software uses Ctrl+Shift+L, for example), and then they never reach Daydreamer. The
 alignment button always works.

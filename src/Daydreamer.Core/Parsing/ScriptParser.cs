@@ -52,12 +52,19 @@ public sealed partial class ScriptParser
     [GeneratedRegex(@"^(?<indent>\s*)\{(?:(?<words>[A-Za-z][A-Za-z ,]*?)[ ,]*)?(?:style:(?<style>[^{}]+?)\s*)?\}[ \t]?")]
     private static partial Regex TagRegex();
 
-    // **bold** first, then *italic*. Markers must hug the text ("* not italic *" is left alone).
-    [GeneratedRegex(@"\*\*(?=\S)(?<b>.+?)(?<=\S)\*\*|\*(?=\S)(?<i>[^*]+?)(?<=\S)\*")]
-    private static partial Regex InlineRegex();
+    // Emphasis: ***both*** first, then **bold**, then *italic*. A close must not sit inside a longer
+    // run of stars (the (?!\*) checks), and markers must hug the text ("* not italic *" is left alone).
+    // The content is read in tokens — plain characters, a lone *, or a balanced **group** — so emphasis
+    // of one kind can sit inside the other: "*ital **bold** tail*", "**bold *ital* tail**".
+    [GeneratedRegex(@"\*\*\*(?=\S)(?<bi>(?:[^*]|\*(?!\*))+?)(?<=\S)\*\*\*(?!\*)|\*\*(?=\S)(?<b>(?:[^*]|\*(?!\*))+?)(?<=\S)\*\*(?!\*)|\*(?=\S)(?<i>(?:[^*]|\*\*[^*]+?\*\*|\*(?!\*))+?)(?<=\S)\*(?!\*)")]
+    private static partial Regex EmphasisRegex();
 
-    // Bold or italic right at the start of a line: "**AKIRA** Hi.", "*SFX* boom".
-    [GeneratedRegex(@"^\s*(?<open>\*\*|\*)(?=\S)(?<inner>[^*]+?)(?<=\S)(?<close>\k<open>)")]
+    // Emphasis inside emphasis (see ParseInlines): the single- and double-star forms the outer content can hold.
+    [GeneratedRegex(@"\*\*(?=\S)(?<c>[^*]+?)(?<=\S)\*\*|\*(?=\S)(?<c>[^*]+?)(?<=\S)\*")]
+    private static partial Regex InnerEmphasisRegex();
+
+    // Bold, italic or both right at the start of a line: "**AKIRA** Hi.", "*SFX* boom", "***EMA*** Come on.".
+    [GeneratedRegex(@"^\s*(?<open>\*{1,3})(?=\S)(?<inner>[^*]+?)(?<=\S)(?<close>\k<open>)")]
     private static partial Regex LeadingEmphasisRegex();
 
     private static readonly Dictionary<string, TextAlign> AlignmentWords = new(StringComparer.OrdinalIgnoreCase)
@@ -440,22 +447,34 @@ public sealed partial class ScriptParser
         return words.Length <= 4 && !words.Any(_rules.IsPageOrPanelWord);
     }
 
+    /// <summary>
+    /// Finds the emphasis in part of a line: <c>**bold**</c>, <c>*italic*</c> and <c>***both***</c>.
+    /// Emphasis of one kind inside another is found too — <c>**bold *ital* more**</c> — and its span
+    /// is added after the outer one, so the styles stack up when the line is drawn.
+    /// </summary>
     private static List<InlineSpan> ParseInlines(string text, TextRange within)
     {
         var spans = new List<InlineSpan>();
         if (within.IsEmpty) return spans;
 
-        foreach (Match m in InlineRegex().Matches(text, within.Start))
+        foreach (Match m in EmphasisRegex().Matches(text, within.Start))
         {
             if (m.Index + m.Length > within.End) break;
-            bool bold = m.Groups["b"].Success;
-            int markerLength = bold ? 2 : 1;
-            var content = RangeOf(bold ? m.Groups["b"] : m.Groups["i"]);
-            spans.Add(new InlineSpan(
-                bold ? InlineKind.Bold : InlineKind.Italic,
-                new TextRange(m.Index, markerLength),
-                content,
-                new TextRange(content.End, markerLength)));
+
+            (InlineKind kind, Group content) = m.Groups["bi"].Success ? (InlineKind.BoldItalic, m.Groups["bi"])
+                : m.Groups["b"].Success ? (InlineKind.Bold, m.Groups["b"])
+                : (InlineKind.Italic, m.Groups["i"]);
+            int markerLength = kind switch { InlineKind.BoldItalic => 3, InlineKind.Bold => 2, _ => 1 };
+            var range = RangeOf(content);
+            spans.Add(new InlineSpan(kind, new TextRange(m.Index, markerLength), range, new TextRange(range.End, markerLength)));
+
+            foreach (Match inner in InnerEmphasisRegex().Matches(text, range.Start))
+            {
+                if (inner.Index + inner.Length > range.End) break;
+                int width = inner.Value.StartsWith("**", StringComparison.Ordinal) ? 2 : 1;
+                var inside = RangeOf(inner.Groups["c"]);
+                spans.Add(new InlineSpan(InlineKind.BoldItalic, new TextRange(inner.Index, width), inside, new TextRange(inside.End, width)));
+            }
         }
         return spans;
     }

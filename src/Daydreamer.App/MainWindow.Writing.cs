@@ -29,8 +29,7 @@ public partial class MainWindow
     private readonly DispatcherTimer _infoBarTimer = new() { Interval = TimeSpan.FromSeconds(20) };
     private Action? _infoBarAction;
 
-    // The line whose typed markup (# , **) is showing, and where the caret was a moment ago.
-    private int _markupLine;
+    // Where the caret was a moment ago (see KeepCaretOutOfTag).
     private int _lastCaretOffset;
 
     private void SetUpWritingTools()
@@ -39,7 +38,7 @@ public partial class MainWindow
         view.LineAlignmentProvider = AlignmentOf;
         view.WrapIndentProvider = WrapIndentOf;
         view.SpaceAboveProvider = SpaceAboveOf;
-        view.ElementGenerators.Add(new MarkupHider(_parser.ParseLine, () => _markupLine));
+        view.ElementGenerators.Add(new MarkupHider(_parser.ParseLine));
         view.ElementGenerators.Add(new ListMarkerGenerator(
             _parser.ParseLine,
             line => _project == null ? Editor.FontSize : WpfStyles.PointsToPixels(StyleResolver.ResolveBody(_project.Styles, line, ThemeManager.Palette).FontSize),
@@ -48,8 +47,6 @@ public partial class MainWindow
 
         Editor.TextArea.PreviewKeyDown += TextArea_PreviewKeyDown;
         Editor.TextArea.Caret.PositionChanged += (_, _) => OnCaretMoved();
-        // Markup shows only while you're editing a line; click away and the page reads clean.
-        Editor.TextArea.IsKeyboardFocusWithinChanged += (_, _) => ShowMarkupOn(EditingLineNumber());
 
         // Pasting from Google Docs or Word brings headings, lists and emphasis along (see OnPasting).
         DataObject.AddPastingHandler(Editor.TextArea, OnPasting);
@@ -101,23 +98,7 @@ public partial class MainWindow
     private void OnCaretMoved()
     {
         if (KeepCaretOutOfTag()) return; // moving the caret raises this again, and that call does the rest
-        ShowMarkupOn(EditingLineNumber());
         UpdateCaretInfo();
-    }
-
-    private int EditingLineNumber() => Editor.TextArea.IsKeyboardFocusWithin && _document != null ? Editor.TextArea.Caret.Line : 0;
-
-    /// <summary>Redraws the lines whose typed markup should appear or disappear.</summary>
-    private void ShowMarkupOn(int lineNumber)
-    {
-        if (lineNumber == _markupLine) return;
-        int previous = _markupLine;
-        _markupLine = lineNumber;
-        foreach (int n in new[] { previous, lineNumber })
-        {
-            if (n >= 1 && n <= Editor.Document.LineCount)
-                Editor.TextArea.TextView.Redraw(Editor.Document.GetLineByNumber(n));
-        }
     }
 
     /// <summary>

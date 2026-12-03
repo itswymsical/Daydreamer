@@ -7,26 +7,24 @@ using ICSharpCode.AvalonEdit.Rendering;
 namespace Daydreamer.App.Editor;
 
 /// <summary>
-/// Live preview: hides the characters that only say how to format a line, so the page reads like the
-/// finished script. A line's {tag} (alignment, or a type picked from the menu) is always hidden — it
-/// never needs typing. The "# ", "!" and ** you type yourself are hidden too, except on the line you're
-/// editing, where they show faintly so you can change them. The text itself is never changed.
+/// Live preview: hides the characters that only say how to format a line, so the page always reads
+/// like the finished script — the line you're editing included. A line's {tag} (alignment, or a type
+/// picked from the menu) is hidden, and so are the "# ", "!" and ** you type yourself: emphasis is
+/// switched with Ctrl+B / Ctrl+I, which reach the hidden markers even though they never show. The
+/// text itself is never changed.
 /// </summary>
 public sealed class MarkupHider : VisualLineElementGenerator
 {
     private readonly Func<string, ScriptLine> _parse;
-    private readonly Func<int> _editingLine;
 
     private int _lineOffset;
     private int _lineLength;
     private IReadOnlyList<TextRange> _hidden = [];
 
     /// <param name="parse">Parses a line of text.</param>
-    /// <param name="editingLine">The number of the line being edited (its typed markup stays visible), or 0 for none.</param>
-    public MarkupHider(Func<string, ScriptLine> parse, Func<int> editingLine)
+    public MarkupHider(Func<string, ScriptLine> parse)
     {
         _parse = parse;
-        _editingLine = editingLine;
     }
 
     public override void StartGeneration(ITextRunConstructionContext context)
@@ -36,9 +34,7 @@ public sealed class MarkupHider : VisualLineElementGenerator
         var parsed = _parse(context.Document.GetText(line));
         _lineOffset = line.Offset;
         _lineLength = line.Length;
-        _hidden = line.LineNumber == _editingLine()
-            ? (parsed.Tag.IsEmpty ? [] : [parsed.Tag])
-            : parsed.Markup();
+        _hidden = parsed.Markup();
     }
 
     public override void FinishGeneration()

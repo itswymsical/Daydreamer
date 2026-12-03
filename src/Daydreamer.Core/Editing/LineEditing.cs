@@ -22,8 +22,8 @@ public static partial class LineEditing
     /// <summary>One indent level.</summary>
     public const string IndentUnit = "\t";
 
-    // Same emphasis pattern the parser uses.
-    [GeneratedRegex(@"\*\*(?=\S)(?<b>.+?)(?<=\S)\*\*|\*(?=\S)(?<i>[^*]+?)(?<=\S)\*")]
+    // The same emphasis pattern the parser uses.
+    [GeneratedRegex(@"\*\*\*(?=\S)(?<c>(?:[^*]|\*(?!\*))+?)(?<=\S)\*\*\*(?!\*)|\*\*(?=\S)(?<c>(?:[^*]|\*(?!\*))+?)(?<=\S)\*\*(?!\*)|\*(?=\S)(?<c>(?:[^*]|\*\*[^*]+?\*\*|\*(?!\*))+?)(?<=\S)\*(?!\*)")]
     private static partial Regex EmphasisRegex();
 
     [GeneratedRegex(@"^(?<indent>\s*)(?<number>\d{1,3})(?<punct>[.)])\s+")]
@@ -181,7 +181,59 @@ public static partial class LineEditing
         return line[spaces..];
     }
 
-    /// <summary>Clear formatting: removes **bold** and *italic* markers, keeping the words.</summary>
-    public static string ClearEmphasis(string text) =>
-        EmphasisRegex().Replace(text, m => m.Groups["b"].Success ? m.Groups["b"].Value : m.Groups["i"].Value);
+    /// <summary>
+    /// Toggles ** or * around the selected text. The number of stars at each end says how many styles
+    /// are on (none, *italic*, **bold**, ***both***), so bold and italic switch independently:
+    /// <c>**word**</c> plus <c>*</c> becomes <c>***word***</c>, and once more takes just the italic
+    /// back off. Uneven markers are evened out. Returns null when the selection is nothing but stars.
+    /// </summary>
+    public static string? ToggleEmphasis(string selected, string marker)
+    {
+        string core = selected.Trim('*');
+        if (core.Length == 0) return null;
+
+        int lead = 0;
+        while (lead < selected.Length && selected[lead] == '*') lead++;
+        int trail = 0;
+        while (trail < selected.Length - lead && selected[selected.Length - 1 - trail] == '*') trail++;
+
+        int on = Math.Min(3, Math.Min(lead, trail));
+        bool hasTheseStars = marker.Length == 2 ? on >= 2 : on % 2 == 1;
+        int target = hasTheseStars ? on - marker.Length : on + marker.Length;
+        return target == 0 ? core : new string('*', target) + core + new string('*', target);
+    }
+
+    /// <summary>
+    /// The marked-up range around a selection that sits inside emphasis: all of <c>**bubbles**</c> for
+    /// a selection of any part of <c>bubbles</c> — the markers themselves are never on screen, so a
+    /// selection between the words can't reach them. The innermost span wins when emphasis is nested.
+    /// Null when the selection isn't inside emphasis.
+    /// </summary>
+    public static TextRange? SpanAround(ScriptLine line, int start, int end)
+    {
+        TextRange? best = null;
+        foreach (var span in line.Inlines)
+        {
+            if (span.Kind is not (InlineKind.Bold or InlineKind.Italic or InlineKind.BoldItalic)) continue;
+            if (start >= span.Content.Start && end <= span.Content.End)
+                best = new TextRange(span.OpenMarker.Start, span.CloseMarker.End - span.OpenMarker.Start);
+        }
+        return best; // inner spans come after their parent, so the last match is the innermost
+    }
+
+    /// <summary>
+    /// Clear formatting: removes ***bold italic***, **bold** and *italic* markers, keeping the words —
+    /// including the markers inside emphasis, so nested emphasis comes off too.
+    /// </summary>
+    public static string ClearEmphasis(string text)
+    {
+        string result = text;
+        for (int pass = 0; pass < 8; pass++) // one pass per nesting level; the outer markers come off first
+        {
+            string next = EmphasisRegex().Replace(result, m => m.Groups["c"].Value);
+            if (next == result) return next;
+            result = next;
+        }
+        return result;
+    }
 }

@@ -72,6 +72,13 @@ public class ImportTests
     }
 
     [Fact]
+    public void Bold_and_italic_together_become_triple_stars()
+    {
+        var document = HtmlImporter.Read("<span>it's <b><i>really</i></b> late</span>");
+        Assert.Equal("it's ***really*** late", ScriptImporter.ToScript(document, _headings, _parser));
+    }
+
+    [Fact]
     public void Heading_map_decides_what_headings_become()
     {
         _headings.Heading1 = ElementType.Heading;
